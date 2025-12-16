@@ -1,0 +1,1447 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <title>ユニバース・ビルダー：素粒子パズル</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      touch-action: manipulation;
+    }
+
+    html, body {
+      height: 100%;
+      overflow: hidden;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Hiragino Sans', 'Noto Sans JP', sans-serif;
+      background: linear-gradient(160deg, #0a0a1a 0%, #0d1829 40%, #0a1628 100%);
+      color: #e8edf5;
+    }
+
+    /* ============================================
+       メインレイアウト
+       ============================================ */
+    .app {
+      height: 100vh;
+      height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    /* ヘッダー */
+    .header {
+      padding: 12px 16px;
+      background: rgba(255,255,255,0.04);
+      border-bottom: 1px solid rgba(255,255,255,0.08);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-shrink: 0;
+    }
+
+    .title {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .logo {
+      width: 36px;
+      height: 36px;
+      background: linear-gradient(135deg, #60a5fa, #22d3ee);
+      border-radius: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 18px;
+      box-shadow: 0 4px 16px rgba(96,165,250,0.3);
+    }
+
+    .title h1 {
+      font-size: 1rem;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+    }
+
+    .title .subtitle {
+      font-size: 0.7rem;
+      color: rgba(255,255,255,0.5);
+      margin-top: 2px;
+    }
+
+    .mode-switch {
+      display: flex;
+      gap: 6px;
+    }
+
+    .mode-btn {
+      padding: 8px 14px;
+      background: rgba(255,255,255,0.08);
+      border: 1px solid rgba(255,255,255,0.12);
+      border-radius: 20px;
+      color: rgba(255,255,255,0.7);
+      font-size: 0.8rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+
+    .mode-btn.active {
+      background: linear-gradient(135deg, rgba(96,165,250,0.3), rgba(34,211,238,0.2));
+      border-color: rgba(96,165,250,0.4);
+      color: #fff;
+    }
+
+    .mode-btn:hover:not(.active) {
+      background: rgba(255,255,255,0.12);
+    }
+
+    /* ============================================
+       パズルエリア（メイン）
+       ============================================ */
+    .puzzle-area {
+      flex: 1;
+      position: relative;
+      overflow: hidden;
+      min-height: 0;
+    }
+
+    #puzzleCanvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    /* 電荷表示パネル */
+    .charge-display {
+      position: absolute;
+      top: 12px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(0,0,0,0.6);
+      backdrop-filter: blur(10px);
+      border: 1px solid rgba(255,255,255,0.15);
+      border-radius: 16px;
+      padding: 10px 20px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 1.1rem;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+
+    .charge-formula {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      font-family: 'Times New Roman', serif;
+      font-size: 1.2rem;
+    }
+
+    .charge-item {
+      padding: 2px 8px;
+      border-radius: 6px;
+      transition: all 0.3s;
+    }
+
+    .charge-item.up { background: rgba(96,165,250,0.3); color: #93c5fd; }
+    .charge-item.down { background: rgba(34,211,238,0.3); color: #67e8f9; }
+    .charge-item.empty { background: rgba(255,255,255,0.1); color: rgba(255,255,255,0.4); }
+
+    .charge-equals { color: rgba(255,255,255,0.6); margin: 0 4px; }
+
+    .charge-result {
+      font-size: 1.4rem;
+      min-width: 50px;
+      text-align: center;
+      padding: 4px 12px;
+      border-radius: 8px;
+      transition: all 0.3s;
+    }
+
+    .charge-result.positive { background: rgba(251,191,36,0.25); color: #fcd34d; }
+    .charge-result.zero { background: rgba(148,163,184,0.25); color: #cbd5e1; }
+    .charge-result.negative { background: rgba(251,113,133,0.25); color: #fda4af; }
+
+    /* 結果メッセージ */
+    .result-message {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      background: rgba(0,0,0,0.85);
+      backdrop-filter: blur(12px);
+      border: 2px solid;
+      border-radius: 20px;
+      padding: 24px 40px;
+      text-align: center;
+      z-index: 100;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.3s, transform 0.3s;
+    }
+
+    .result-message.show {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .result-message.success {
+      border-color: rgba(52,211,153,0.6);
+      box-shadow: 0 0 40px rgba(52,211,153,0.3);
+    }
+
+    .result-message.error {
+      border-color: rgba(251,113,133,0.6);
+      box-shadow: 0 0 40px rgba(251,113,133,0.3);
+    }
+
+    .result-icon {
+      font-size: 3rem;
+      margin-bottom: 10px;
+    }
+
+    .result-title {
+      font-size: 1.4rem;
+      font-weight: 700;
+      margin-bottom: 8px;
+    }
+
+    .result-message.success .result-title { color: #34d399; }
+    .result-message.error .result-title { color: #fb7185; }
+
+    .result-text {
+      font-size: 0.9rem;
+      color: rgba(255,255,255,0.7);
+      line-height: 1.5;
+      margin-bottom: 16px;
+    }
+
+    .result-btn {
+      padding: 10px 28px;
+      background: linear-gradient(135deg, #60a5fa, #3b82f6);
+      border: none;
+      border-radius: 12px;
+      color: white;
+      font-size: 0.95rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: transform 0.2s, box-shadow 0.2s;
+    }
+
+    .result-btn:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 6px 20px rgba(96,165,250,0.4);
+    }
+
+    /* ヒント表示 */
+    .hint-bar {
+      position: absolute;
+      bottom: 12px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(0,0,0,0.5);
+      backdrop-filter: blur(8px);
+      border-radius: 12px;
+      padding: 8px 16px;
+      font-size: 0.8rem;
+      color: rgba(255,255,255,0.6);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .hint-bar::before {
+      content: '💡';
+    }
+
+    /* ============================================
+       コントロールパネル（下部）
+       ============================================ */
+    .controls {
+      background: linear-gradient(to top, rgba(15,23,42,0.98), rgba(15,23,42,0.9));
+      border-top: 1px solid rgba(255,255,255,0.1);
+      padding: 16px;
+      flex-shrink: 0;
+    }
+
+    .parts-section {
+      margin-bottom: 12px;
+    }
+
+    .section-label {
+      font-size: 0.7rem;
+      color: rgba(255,255,255,0.5);
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      margin-bottom: 8px;
+    }
+
+    .parts-row {
+      display: flex;
+      gap: 10px;
+      justify-content: center;
+      flex-wrap: wrap;
+    }
+
+    .part-btn {
+      width: 72px;
+      height: 72px;
+      border-radius: 18px;
+      border: 2px solid rgba(255,255,255,0.15);
+      background: rgba(255,255,255,0.06);
+      cursor: pointer;
+      transition: all 0.2s;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .part-btn::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: radial-gradient(circle at 30% 30%, rgba(255,255,255,0.15), transparent 60%);
+      opacity: 0;
+      transition: opacity 0.2s;
+    }
+
+    .part-btn:hover::before {
+      opacity: 1;
+    }
+
+    .part-btn:active {
+      transform: scale(0.95);
+    }
+
+    .part-btn.disabled {
+      opacity: 0.35;
+      cursor: not-allowed;
+    }
+
+    .part-btn.disabled:active {
+      transform: none;
+    }
+
+    .part-btn .symbol {
+      font-size: 1.6rem;
+      font-weight: 700;
+      font-family: 'Times New Roman', serif;
+    }
+
+    .part-btn .charge {
+      font-size: 0.65rem;
+      color: rgba(255,255,255,0.6);
+    }
+
+    .part-btn[data-type="u"] {
+      border-color: rgba(96,165,250,0.4);
+      background: linear-gradient(145deg, rgba(96,165,250,0.15), rgba(96,165,250,0.05));
+    }
+    .part-btn[data-type="u"] .symbol { color: #60a5fa; }
+
+    .part-btn[data-type="d"] {
+      border-color: rgba(34,211,238,0.4);
+      background: linear-gradient(145deg, rgba(34,211,238,0.15), rgba(34,211,238,0.05));
+    }
+    .part-btn[data-type="d"] .symbol { color: #22d3ee; }
+
+    /* アクションボタン */
+    .action-row {
+      display: flex;
+      gap: 10px;
+      justify-content: center;
+    }
+
+    .action-btn {
+      flex: 1;
+      max-width: 160px;
+      padding: 14px 20px;
+      border: none;
+      border-radius: 14px;
+      font-size: 1rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.2s;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+    }
+
+    .action-btn.primary {
+      background: linear-gradient(135deg, #22c55e, #16a34a);
+      color: white;
+      box-shadow: 0 4px 16px rgba(34,197,94,0.35);
+    }
+
+    .action-btn.primary:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 6px 20px rgba(34,197,94,0.45);
+    }
+
+    .action-btn.secondary {
+      background: rgba(255,255,255,0.1);
+      color: rgba(255,255,255,0.8);
+      border: 1px solid rgba(255,255,255,0.15);
+    }
+
+    .action-btn.secondary:hover {
+      background: rgba(255,255,255,0.15);
+    }
+
+    /* ============================================
+       β崩壊モード
+       ============================================ */
+    .decay-info {
+      position: absolute;
+      top: 12px;
+      left: 12px;
+      right: 12px;
+      background: rgba(0,0,0,0.6);
+      backdrop-filter: blur(10px);
+      border: 1px solid rgba(255,255,255,0.15);
+      border-radius: 16px;
+      padding: 14px 18px;
+      font-size: 0.85rem;
+      line-height: 1.6;
+      display: none;
+    }
+
+    .decay-info.show {
+      display: block;
+    }
+
+    .decay-info .title {
+      font-weight: 700;
+      color: #fbbf24;
+      margin-bottom: 6px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .decay-equation {
+      font-family: 'Times New Roman', serif;
+      font-size: 1.1rem;
+      text-align: center;
+      margin: 12px 0;
+      padding: 10px;
+      background: rgba(255,255,255,0.05);
+      border-radius: 10px;
+    }
+
+    .decay-equation .arrow {
+      color: #fbbf24;
+      margin: 0 8px;
+    }
+
+    /* 保存則表示 */
+    .conservation-panel {
+      position: absolute;
+      bottom: 80px;
+      left: 12px;
+      right: 12px;
+      background: rgba(0,0,0,0.7);
+      backdrop-filter: blur(10px);
+      border: 1px solid rgba(255,255,255,0.15);
+      border-radius: 16px;
+      padding: 14px 18px;
+      display: none;
+    }
+
+    .conservation-panel.show {
+      display: block;
+    }
+
+    .conservation-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 6px 0;
+      border-bottom: 1px solid rgba(255,255,255,0.1);
+    }
+
+    .conservation-row:last-child {
+      border-bottom: none;
+    }
+
+    .conservation-label {
+      font-size: 0.8rem;
+      color: rgba(255,255,255,0.6);
+    }
+
+    .conservation-value {
+      font-size: 0.9rem;
+      font-weight: 600;
+    }
+
+    .conservation-value.match { color: #34d399; }
+    .conservation-value.mismatch { color: #fb7185; }
+
+    /* ============================================
+       レスポンシブ
+       ============================================ */
+    @media (max-width: 480px) {
+      .header {
+        padding: 10px 12px;
+      }
+
+      .title h1 {
+        font-size: 0.9rem;
+      }
+
+      .mode-btn {
+        padding: 6px 10px;
+        font-size: 0.7rem;
+      }
+
+      .part-btn {
+        width: 64px;
+        height: 64px;
+        border-radius: 14px;
+      }
+
+      .part-btn .symbol {
+        font-size: 1.4rem;
+      }
+
+      .charge-display {
+        padding: 8px 14px;
+        font-size: 0.95rem;
+      }
+
+      .charge-formula {
+        font-size: 1rem;
+      }
+
+      .charge-result {
+        font-size: 1.2rem;
+      }
+
+      .controls {
+        padding: 12px;
+      }
+
+      .action-btn {
+        padding: 12px 16px;
+        font-size: 0.9rem;
+      }
+    }
+
+    @media (min-width: 768px) and (orientation: landscape) {
+      .controls {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 30px;
+        padding: 14px 24px;
+      }
+
+      .parts-section {
+        margin-bottom: 0;
+      }
+
+      .parts-row {
+        flex-wrap: nowrap;
+      }
+    }
+
+    /* アニメーション */
+    @keyframes pulse-glow {
+      0%, 100% { box-shadow: 0 0 20px rgba(52,211,153,0.3); }
+      50% { box-shadow: 0 0 40px rgba(52,211,153,0.6); }
+    }
+
+    @keyframes shake {
+      0%, 100% { transform: translateX(0); }
+      20%, 60% { transform: translateX(-4px); }
+      40%, 80% { transform: translateX(4px); }
+    }
+
+    .shake {
+      animation: shake 0.4s ease;
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <!-- ヘッダー -->
+    <header class="header">
+      <div class="title">
+        <div class="logo">⚛</div>
+        <div>
+          <h1>ユニバース・ビルダー</h1>
+          <div class="subtitle">素粒子パズル</div>
+        </div>
+      </div>
+      <div class="mode-switch">
+        <button class="mode-btn active" data-mode="build" id="modeBuild">組み立て</button>
+        <button class="mode-btn" data-mode="decay" id="modeDecay">β崩壊</button>
+      </div>
+    </header>
+
+    <!-- パズルエリア -->
+    <main class="puzzle-area" id="puzzleArea">
+      <canvas id="puzzleCanvas"></canvas>
+
+      <!-- 電荷表示 -->
+      <div class="charge-display" id="chargeDisplay">
+        <div class="charge-formula" id="chargeFormula">
+          <span class="charge-item empty" id="slot1Charge">?</span>
+          <span>+</span>
+          <span class="charge-item empty" id="slot2Charge">?</span>
+          <span>+</span>
+          <span class="charge-item empty" id="slot3Charge">?</span>
+        </div>
+        <span class="charge-equals">=</span>
+        <div class="charge-result" id="chargeResult">?</div>
+      </div>
+
+      <!-- β崩壊情報 -->
+      <div class="decay-info" id="decayInfo">
+        <div class="title">⚡ β⁻崩壊（ベータマイナス崩壊）</div>
+        <div>中性子の中の <b style="color:#22d3ee">d</b> クォークが <b style="color:#60a5fa">u</b> に変わります。</div>
+        <div class="decay-equation">
+          <span style="color:#94a3b8">n</span>
+          <span class="arrow">→</span>
+          <span style="color:#fbbf24">p</span> +
+          <span style="color:#fb7185">e⁻</span> +
+          <span style="color:#34d399">ν̄ₑ</span>
+        </div>
+        <div style="font-size:0.8rem; color:rgba(255,255,255,0.6);">
+          電荷・レプトン数・エネルギーの保存則を確認しよう
+        </div>
+      </div>
+
+      <!-- 保存則パネル -->
+      <div class="conservation-panel" id="conservationPanel">
+        <div class="conservation-row">
+          <span class="conservation-label">電荷保存</span>
+          <span class="conservation-value" id="chargeConserve">崩壊前: 0 → 崩壊後: ?</span>
+        </div>
+        <div class="conservation-row">
+          <span class="conservation-label">レプトン数</span>
+          <span class="conservation-value" id="leptonConserve">崩壊前: 0 → 崩壊後: ?</span>
+        </div>
+      </div>
+
+      <!-- ヒント -->
+      <div class="hint-bar" id="hintBar">
+        クォークをタップしてスロットに配置しよう
+      </div>
+
+      <!-- 結果メッセージ -->
+      <div class="result-message" id="resultMessage">
+        <div class="result-icon" id="resultIcon">🎉</div>
+        <div class="result-title" id="resultTitle">陽子完成！</div>
+        <div class="result-text" id="resultText">
+          u + u + d = +1 の組み合わせで陽子ができました
+        </div>
+        <button class="result-btn" id="resultBtn">次へ進む</button>
+      </div>
+    </main>
+
+    <!-- コントロール -->
+    <footer class="controls" id="controls">
+      <div class="parts-section" id="partsSection">
+        <div class="section-label">クォークを選んでタップ</div>
+        <div class="parts-row" id="partsRow">
+          <button class="part-btn" data-type="u" id="btnUp">
+            <span class="symbol">u</span>
+            <span class="charge">+2/3</span>
+          </button>
+          <button class="part-btn" data-type="d" id="btnDown">
+            <span class="symbol">d</span>
+            <span class="charge">−1/3</span>
+          </button>
+        </div>
+      </div>
+      <div class="action-row" id="actionRow">
+        <button class="action-btn primary" id="judgeBtn">✓ 判定</button>
+        <button class="action-btn secondary" id="resetBtn">↺ やり直す</button>
+      </div>
+    </footer>
+  </div>
+
+  <script>
+    // ============================================
+    // グローバル設定と状態
+    // ============================================
+    const QUARK = {
+      u: { symbol: 'u', name: 'アップ', chargeNum: 2, chargeDen: 3, color: '#60a5fa' },
+      d: { symbol: 'd', name: 'ダウン', chargeNum: -1, chargeDen: 3, color: '#22d3ee' }
+    };
+
+    const BARYON = {
+      proton: { name: '陽子', symbol: 'p', quarks: ['u', 'u', 'd'], charge: 1, color: '#fbbf24' },
+      neutron: { name: '中性子', symbol: 'n', quarks: ['u', 'd', 'd'], charge: 0, color: '#94a3b8' }
+    };
+
+    const state = {
+      mode: 'build', // 'build' or 'decay'
+      slots: [null, null, null], // クォークの配置（'u', 'd', または null）
+      selectedSlot: -1, // 現在選択中のスロット
+      decayPhase: 0, // 0:未開始, 1:崩壊中, 2:崩壊完了
+      particles: [], // アニメーション用粒子
+      decayParticles: [] // 崩壊生成物
+    };
+
+    // Canvas関連
+    let canvas, ctx;
+    let canvasW, canvasH;
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+
+    // UI要素
+    const ui = {};
+
+    // ============================================
+    // 初期化
+    // ============================================
+    function init() {
+      canvas = document.getElementById('puzzleCanvas');
+      ctx = canvas.getContext('2d');
+
+      // UI要素を取得
+      ui.chargeDisplay = document.getElementById('chargeDisplay');
+      ui.chargeFormula = document.getElementById('chargeFormula');
+      ui.chargeResult = document.getElementById('chargeResult');
+      ui.slot1Charge = document.getElementById('slot1Charge');
+      ui.slot2Charge = document.getElementById('slot2Charge');
+      ui.slot3Charge = document.getElementById('slot3Charge');
+      ui.hintBar = document.getElementById('hintBar');
+      ui.resultMessage = document.getElementById('resultMessage');
+      ui.resultIcon = document.getElementById('resultIcon');
+      ui.resultTitle = document.getElementById('resultTitle');
+      ui.resultText = document.getElementById('resultText');
+      ui.resultBtn = document.getElementById('resultBtn');
+      ui.decayInfo = document.getElementById('decayInfo');
+      ui.conservationPanel = document.getElementById('conservationPanel');
+      ui.chargeConserve = document.getElementById('chargeConserve');
+      ui.leptonConserve = document.getElementById('leptonConserve');
+      ui.partsSection = document.getElementById('partsSection');
+      ui.actionRow = document.getElementById('actionRow');
+      ui.modeBuild = document.getElementById('modeBuild');
+      ui.modeDecay = document.getElementById('modeDecay');
+
+      // イベントリスナー
+      document.getElementById('btnUp').addEventListener('click', () => placeQuark('u'));
+      document.getElementById('btnDown').addEventListener('click', () => placeQuark('d'));
+      document.getElementById('judgeBtn').addEventListener('click', handleJudge);
+      document.getElementById('resetBtn').addEventListener('click', resetPuzzle);
+      ui.resultBtn.addEventListener('click', closeResult);
+      ui.modeBuild.addEventListener('click', () => setMode('build'));
+      ui.modeDecay.addEventListener('click', () => setMode('decay'));
+
+      // キャンバスクリック
+      canvas.addEventListener('click', handleCanvasClick);
+      canvas.addEventListener('touchend', handleCanvasTouch, { passive: false });
+
+      // リサイズ
+      resizeCanvas();
+      window.addEventListener('resize', resizeCanvas);
+
+      // アニメーションループ開始
+      requestAnimationFrame(animate);
+    }
+
+    // ============================================
+    // キャンバスリサイズ
+    // ============================================
+    function resizeCanvas() {
+      const rect = canvas.parentElement.getBoundingClientRect();
+      canvasW = rect.width;
+      canvasH = rect.height;
+      canvas.width = canvasW * dpr;
+      canvas.height = canvasH * dpr;
+      canvas.style.width = canvasW + 'px';
+      canvas.style.height = canvasH + 'px';
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+
+    // ============================================
+    // スロット位置計算
+    // ============================================
+    function getSlotPositions() {
+      const cx = canvasW / 2;
+      const cy = canvasH / 2;
+      const radius = Math.min(canvasW, canvasH) * 0.22;
+      
+      // 三角形配置
+      return [
+        { x: cx, y: cy - radius * 0.8 },                    // 上
+        { x: cx - radius * 0.9, y: cy + radius * 0.5 },     // 左下
+        { x: cx + radius * 0.9, y: cy + radius * 0.5 }      // 右下
+      ];
+    }
+
+    function getSlotRadius() {
+      return Math.min(canvasW, canvasH) * 0.1;
+    }
+
+    // ============================================
+    // 描画
+    // ============================================
+    function draw() {
+      // 背景
+      ctx.fillStyle = '#0a0a1a';
+      ctx.fillRect(0, 0, canvasW, canvasH);
+
+      // 背景エフェクト
+      drawBackgroundEffect();
+
+      if (state.mode === 'build') {
+        drawBuildMode();
+      } else {
+        drawDecayMode();
+      }
+
+      // 浮遊パーティクル
+      drawFloatingParticles();
+    }
+
+    function drawBackgroundEffect() {
+      const cx = canvasW / 2;
+      const cy = canvasH / 2;
+
+      // 中央のグロー
+      const gradient = ctx.createRadialGradient(cx, cy, 0, cx, cy, canvasW * 0.5);
+      gradient.addColorStop(0, 'rgba(96, 165, 250, 0.08)');
+      gradient.addColorStop(0.5, 'rgba(34, 211, 238, 0.04)');
+      gradient.addColorStop(1, 'transparent');
+      ctx.fillStyle = gradient;
+      ctx.fillRect(0, 0, canvasW, canvasH);
+    }
+
+    function drawBuildMode() {
+      const slots = getSlotPositions();
+      const slotR = getSlotRadius();
+
+      // 中央の結合線（三角形）
+      ctx.beginPath();
+      ctx.moveTo(slots[0].x, slots[0].y);
+      ctx.lineTo(slots[1].x, slots[1].y);
+      ctx.lineTo(slots[2].x, slots[2].y);
+      ctx.closePath();
+      ctx.strokeStyle = 'rgba(255,255,255,0.1)';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      // 強い力の表現（グルーオン的な線）
+      const filledCount = state.slots.filter(s => s !== null).length;
+      if (filledCount >= 2) {
+        ctx.save();
+        ctx.strokeStyle = 'rgba(52, 211, 153, 0.3)';
+        ctx.lineWidth = 3;
+        ctx.setLineDash([8, 8]);
+        const time = performance.now() * 0.002;
+        ctx.lineDashOffset = -time * 10;
+        ctx.beginPath();
+        ctx.moveTo(slots[0].x, slots[0].y);
+        ctx.lineTo(slots[1].x, slots[1].y);
+        ctx.lineTo(slots[2].x, slots[2].y);
+        ctx.closePath();
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // スロット描画
+      slots.forEach((pos, i) => {
+        const quark = state.slots[i];
+        const isSelected = state.selectedSlot === i;
+
+        // スロット背景
+        ctx.beginPath();
+        ctx.arc(pos.x, pos.y, slotR, 0, Math.PI * 2);
+
+        if (quark) {
+          // クォークが配置されている
+          const q = QUARK[quark];
+          const gradient = ctx.createRadialGradient(
+            pos.x - slotR * 0.3, pos.y - slotR * 0.3, 0,
+            pos.x, pos.y, slotR
+          );
+          gradient.addColorStop(0, 'rgba(255,255,255,0.4)');
+          gradient.addColorStop(0.3, q.color);
+          gradient.addColorStop(1, shadeColor(q.color, -40));
+          ctx.fillStyle = gradient;
+          ctx.fill();
+
+          // 縁取り
+          ctx.strokeStyle = 'rgba(255,255,255,0.5)';
+          ctx.lineWidth = 2;
+          ctx.stroke();
+
+          // シンボル
+          ctx.fillStyle = 'white';
+          ctx.font = `bold ${slotR * 0.8}px "Times New Roman", serif`;
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(q.symbol, pos.x, pos.y);
+        } else {
+          // 空のスロット
+          ctx.fillStyle = isSelected 
+            ? 'rgba(96, 165, 250, 0.2)' 
+            : 'rgba(255,255,255,0.05)';
+          ctx.fill();
+
+          ctx.strokeStyle = isSelected 
+            ? 'rgba(96, 165, 250, 0.6)' 
+            : 'rgba(255,255,255,0.2)';
+          ctx.lineWidth = isSelected ? 3 : 2;
+          ctx.setLineDash(isSelected ? [] : [6, 6]);
+          ctx.stroke();
+          ctx.setLineDash([]);
+
+          // 番号
+          ctx.fillStyle = 'rgba(255,255,255,0.4)';
+          ctx.font = `bold ${slotR * 0.5}px sans-serif`;
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText((i + 1).toString(), pos.x, pos.y);
+        }
+      });
+    }
+
+    function drawDecayMode() {
+      const cx = canvasW / 2;
+      const cy = canvasH / 2;
+      const r = Math.min(canvasW, canvasH) * 0.15;
+
+      if (state.decayPhase === 0) {
+        // 崩壊前：中性子を表示
+        drawNeutron(cx, cy, r);
+        
+        // 内部構造を表示（u, d, d）
+        const innerR = r * 0.28;
+        const positions = [
+          { x: cx, y: cy - r * 0.35 },
+          { x: cx - r * 0.35, y: cy + r * 0.25 },
+          { x: cx + r * 0.35, y: cy + r * 0.25 }
+        ];
+        const quarks = ['u', 'd', 'd'];
+
+        positions.forEach((pos, i) => {
+          const q = QUARK[quarks[i]];
+          ctx.beginPath();
+          ctx.arc(pos.x, pos.y, innerR, 0, Math.PI * 2);
+          const gradient = ctx.createRadialGradient(
+            pos.x - innerR * 0.3, pos.y - innerR * 0.3, 0,
+            pos.x, pos.y, innerR
+          );
+          gradient.addColorStop(0, 'rgba(255,255,255,0.5)');
+          gradient.addColorStop(0.4, q.color);
+          gradient.addColorStop(1, shadeColor(q.color, -30));
+          ctx.fillStyle = gradient;
+          ctx.fill();
+
+          ctx.fillStyle = 'white';
+          ctx.font = `bold ${innerR * 1.2}px "Times New Roman", serif`;
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(q.symbol, pos.x, pos.y);
+        });
+
+      } else if (state.decayPhase === 1) {
+        // 崩壊中アニメーション
+        drawDecayAnimation();
+      } else {
+        // 崩壊後：陽子 + 電子 + ニュートリノ
+        drawDecayProducts();
+      }
+    }
+
+    function drawNeutron(x, y, r) {
+      ctx.beginPath();
+      ctx.arc(x, y, r, 0, Math.PI * 2);
+      const gradient = ctx.createRadialGradient(
+        x - r * 0.3, y - r * 0.3, 0,
+        x, y, r
+      );
+      gradient.addColorStop(0, 'rgba(255,255,255,0.3)');
+      gradient.addColorStop(0.3, '#94a3b8');
+      gradient.addColorStop(1, '#475569');
+      ctx.fillStyle = gradient;
+      ctx.fill();
+
+      ctx.strokeStyle = 'rgba(255,255,255,0.4)';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      // ラベル
+      ctx.fillStyle = 'white';
+      ctx.font = `bold ${r * 0.5}px "Times New Roman", serif`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('n', x, y + r + 25);
+    }
+
+    function drawDecayAnimation() {
+      const cx = canvasW / 2;
+      const cy = canvasH / 2;
+      const progress = state.decayProgress || 0;
+
+      // 振動エフェクト
+      const shake = Math.sin(progress * 20) * (1 - progress) * 5;
+      const r = Math.min(canvasW, canvasH) * 0.15 * (1 - progress * 0.3);
+
+      // 爆発光
+      if (progress > 0.3 && progress < 0.7) {
+        const flashIntensity = Math.sin((progress - 0.3) / 0.4 * Math.PI);
+        ctx.beginPath();
+        ctx.arc(cx, cy, r * 2, 0, Math.PI * 2);
+        ctx.fillStyle = `rgba(251, 191, 36, ${flashIntensity * 0.3})`;
+        ctx.fill();
+      }
+
+      // 中性子（縮小中）
+      ctx.beginPath();
+      ctx.arc(cx + shake, cy, r, 0, Math.PI * 2);
+      const gradient = ctx.createRadialGradient(cx, cy, 0, cx, cy, r);
+      gradient.addColorStop(0, 'rgba(255,255,255,0.4)');
+      gradient.addColorStop(0.5, `rgba(148, 163, 184, ${1 - progress})`);
+      gradient.addColorStop(1, `rgba(71, 85, 105, ${1 - progress})`);
+      ctx.fillStyle = gradient;
+      ctx.fill();
+    }
+
+    function drawDecayProducts() {
+      const cx = canvasW / 2;
+      const cy = canvasH / 2;
+      const spread = Math.min(canvasW, canvasH) * 0.25;
+      const r = Math.min(canvasW, canvasH) * 0.1;
+
+      // 陽子（中央やや左）
+      const protonX = cx - spread * 0.5;
+      ctx.beginPath();
+      ctx.arc(protonX, cy, r, 0, Math.PI * 2);
+      const pGrad = ctx.createRadialGradient(protonX - r * 0.3, cy - r * 0.3, 0, protonX, cy, r);
+      pGrad.addColorStop(0, 'rgba(255,255,255,0.4)');
+      pGrad.addColorStop(0.3, '#fbbf24');
+      pGrad.addColorStop(1, '#b45309');
+      ctx.fillStyle = pGrad;
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(255,255,255,0.5)';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      ctx.fillStyle = 'white';
+      ctx.font = `bold ${r * 0.7}px "Times New Roman", serif`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('p', protonX, cy);
+
+      // 電子（右上）
+      const electronX = cx + spread * 0.6;
+      const electronY = cy - spread * 0.4;
+      const eR = r * 0.5;
+      ctx.beginPath();
+      ctx.arc(electronX, electronY, eR, 0, Math.PI * 2);
+      const eGrad = ctx.createRadialGradient(electronX - eR * 0.3, electronY - eR * 0.3, 0, electronX, electronY, eR);
+      eGrad.addColorStop(0, 'rgba(255,255,255,0.5)');
+      eGrad.addColorStop(0.4, '#fb7185');
+      eGrad.addColorStop(1, '#be123c');
+      ctx.fillStyle = eGrad;
+      ctx.fill();
+
+      ctx.fillStyle = 'white';
+      ctx.font = `bold ${eR * 1.2}px "Times New Roman", serif`;
+      ctx.fillText('e⁻', electronX, electronY);
+
+      // ニュートリノ（右下、点線で「見えにくい」表現）
+      const nuX = cx + spread * 0.7;
+      const nuY = cy + spread * 0.5;
+      const nuR = r * 0.45;
+      
+      ctx.save();
+      ctx.setLineDash([4, 4]);
+      ctx.beginPath();
+      ctx.arc(nuX, nuY, nuR, 0, Math.PI * 2);
+      ctx.strokeStyle = 'rgba(52, 211, 153, 0.6)';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.restore();
+
+      ctx.fillStyle = 'rgba(52, 211, 153, 0.3)';
+      ctx.fill();
+
+      ctx.fillStyle = '#34d399';
+      ctx.font = `bold ${nuR * 1.1}px "Times New Roman", serif`;
+      ctx.fillText('ν̄ₑ', nuX, nuY);
+
+      // 矢印表現
+      drawArrow(cx - spread * 0.1, cy, protonX + r + 10, cy, '#fbbf24');
+      drawArrow(cx, cy - 10, electronX - eR - 10, electronY + 10, '#fb7185');
+      drawArrow(cx + 10, cy + 10, nuX - nuR - 10, nuY - 10, '#34d399');
+    }
+
+    function drawArrow(x1, y1, x2, y2, color) {
+      ctx.save();
+      ctx.strokeStyle = color;
+      ctx.fillStyle = color;
+      ctx.lineWidth = 2;
+      ctx.globalAlpha = 0.5;
+
+      ctx.beginPath();
+      ctx.moveTo(x1, y1);
+      ctx.lineTo(x2, y2);
+      ctx.stroke();
+
+      const angle = Math.atan2(y2 - y1, x2 - x1);
+      const headLen = 8;
+      ctx.beginPath();
+      ctx.moveTo(x2, y2);
+      ctx.lineTo(x2 - headLen * Math.cos(angle - Math.PI / 6), y2 - headLen * Math.sin(angle - Math.PI / 6));
+      ctx.lineTo(x2 - headLen * Math.cos(angle + Math.PI / 6), y2 - headLen * Math.sin(angle + Math.PI / 6));
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    }
+
+    function drawFloatingParticles() {
+      // 背景の浮遊パーティクル
+      const time = performance.now() * 0.001;
+      for (let i = 0; i < 15; i++) {
+        const x = (canvasW * 0.1 + i * canvasW * 0.06 + Math.sin(time + i) * 20) % canvasW;
+        const y = (canvasH * 0.2 + i * canvasH * 0.05 + Math.cos(time * 0.7 + i * 2) * 30) % canvasH;
+        const r = 2 + Math.sin(time + i * 0.5) * 1;
+        const alpha = 0.15 + Math.sin(time * 2 + i) * 0.1;
+
+        ctx.beginPath();
+        ctx.arc(x, y, r, 0, Math.PI * 2);
+        ctx.fillStyle = `rgba(96, 165, 250, ${alpha})`;
+        ctx.fill();
+      }
+    }
+
+    // ============================================
+    // ユーティリティ
+    // ============================================
+    function shadeColor(color, percent) {
+      const num = parseInt(color.replace('#', ''), 16);
+      const amt = Math.round(2.55 * percent);
+      const R = Math.max(0, Math.min(255, (num >> 16) + amt));
+      const G = Math.max(0, Math.min(255, ((num >> 8) & 0x00FF) + amt));
+      const B = Math.max(0, Math.min(255, (num & 0x0000FF) + amt));
+      return '#' + (0x1000000 + R * 0x10000 + G * 0x100 + B).toString(16).slice(1);
+    }
+
+    // ============================================
+    // インタラクション
+    // ============================================
+    function placeQuark(type) {
+      if (state.mode !== 'build') return;
+
+      // 空いているスロットを探す
+      let targetSlot = state.slots.findIndex(s => s === null);
+      if (targetSlot === -1) {
+        // 全部埋まっている場合は最後のスロットを上書き
+        targetSlot = 2;
+      }
+
+      state.slots[targetSlot] = type;
+      updateChargeDisplay();
+    }
+
+    function handleCanvasClick(e) {
+      const rect = canvas.getBoundingClientRect();
+      const x = e.clientX - rect.left;
+      const y = e.clientY - rect.top;
+
+      if (state.mode === 'build') {
+        handleBuildClick(x, y);
+      } else if (state.mode === 'decay' && state.decayPhase === 0) {
+        startDecay();
+      }
+    }
+
+    function handleCanvasTouch(e) {
+      e.preventDefault();
+      if (e.changedTouches.length > 0) {
+        const touch = e.changedTouches[0];
+        const rect = canvas.getBoundingClientRect();
+        const x = touch.clientX - rect.left;
+        const y = touch.clientY - rect.top;
+
+        if (state.mode === 'build') {
+          handleBuildClick(x, y);
+        } else if (state.mode === 'decay' && state.decayPhase === 0) {
+          startDecay();
+        }
+      }
+    }
+
+    function handleBuildClick(x, y) {
+      const slots = getSlotPositions();
+      const slotR = getSlotRadius();
+
+      // クリックされたスロットを特定
+      for (let i = 0; i < slots.length; i++) {
+        const dist = Math.hypot(x - slots[i].x, y - slots[i].y);
+        if (dist < slotR * 1.3) {
+          // スロットがクリックされた
+          if (state.slots[i] !== null) {
+            // クォークが入っている場合は削除
+            state.slots[i] = null;
+            updateChargeDisplay();
+          }
+          return;
+        }
+      }
+    }
+
+    // ============================================
+    // 判定
+    // ============================================
+    function handleJudge() {
+      if (state.mode === 'build') {
+        judgeBuild();
+      }
+    }
+
+    function judgeBuild() {
+      const filled = state.slots.filter(s => s !== null);
+      if (filled.length < 3) {
+        showResult('error', '未完成', '3つのスロットすべてにクォークを配置してください', '分かった');
+        return;
+      }
+
+      // 電荷計算
+      let chargeNum = 0;
+      state.slots.forEach(q => {
+        if (q === 'u') chargeNum += 2;
+        else if (q === 'd') chargeNum -= 1;
+      });
+      const totalCharge = chargeNum / 3;
+
+      // 組み合わせチェック
+      const sorted = [...state.slots].sort().join('');
+
+      if (sorted === 'duu') {
+        // 陽子！
+        showResult('success', '🎉 陽子完成！', 
+          `<b>u + u + d</b> の組み合わせ<br>電荷: +2/3 + 2/3 − 1/3 = <b>+1</b><br><br>陽子は原子核の正電荷の正体です！`,
+          '次はβ崩壊へ');
+      } else if (sorted === 'ddu') {
+        // 中性子！
+        showResult('success', '🎊 中性子完成！',
+          `<b>u + d + d</b> の組み合わせ<br>電荷: +2/3 − 1/3 − 1/3 = <b>0</b><br><br>中性子は原子核を安定させる役割があります！`,
+          '次はβ崩壊へ');
+      } else {
+        // その他
+        let chargeStr = totalCharge > 0 ? `+${totalCharge}` : totalCharge.toString();
+        if (totalCharge !== Math.floor(totalCharge)) {
+          chargeStr = `${chargeNum}/3`;
+        }
+        showResult('error', '不安定な組み合わせ',
+          `電荷が <b>${chargeStr}</b> になりました。<br><br>自然界で安定なのは電荷が整数（+1 か 0）のもの。<br>別の組み合わせを試してみよう！`,
+          'もう一度');
+      }
+    }
+
+    // ============================================
+    // 結果表示
+    // ============================================
+    function showResult(type, title, text, btnText) {
+      ui.resultMessage.className = `result-message show ${type}`;
+      ui.resultIcon.textContent = type === 'success' ? '🎉' : '🤔';
+      ui.resultTitle.textContent = title;
+      ui.resultText.innerHTML = text;
+      ui.resultBtn.textContent = btnText;
+    }
+
+    function closeResult() {
+      ui.resultMessage.classList.remove('show');
+      
+      // 成功の場合、β崩壊モードへの誘導
+      if (ui.resultMessage.classList.contains('success')) {
+        // 少し遅延してからモード切替の提案
+        setTimeout(() => {
+          ui.modeDecay.style.animation = 'pulse-glow 1s ease infinite';
+          setTimeout(() => {
+            ui.modeDecay.style.animation = '';
+          }, 3000);
+        }, 500);
+      }
+    }
+
+    // ============================================
+    // 電荷表示更新
+    // ============================================
+    function updateChargeDisplay() {
+      const chargeItems = [ui.slot1Charge, ui.slot2Charge, ui.slot3Charge];
+
+      let totalNum = 0;
+      state.slots.forEach((q, i) => {
+        if (q === 'u') {
+          chargeItems[i].textContent = '+2/3';
+          chargeItems[i].className = 'charge-item up';
+          totalNum += 2;
+        } else if (q === 'd') {
+          chargeItems[i].textContent = '−1/3';
+          chargeItems[i].className = 'charge-item down';
+          totalNum -= 1;
+        } else {
+          chargeItems[i].textContent = '?';
+          chargeItems[i].className = 'charge-item empty';
+        }
+      });
+
+      // 合計
+      const filledCount = state.slots.filter(s => s !== null).length;
+      if (filledCount === 0) {
+        ui.chargeResult.textContent = '?';
+        ui.chargeResult.className = 'charge-result';
+      } else {
+        const total = totalNum / 3;
+        let displayStr;
+        if (total === 1) {
+          displayStr = '+1';
+          ui.chargeResult.className = 'charge-result positive';
+        } else if (total === 0) {
+          displayStr = '0';
+          ui.chargeResult.className = 'charge-result zero';
+        } else if (total === -1) {
+          displayStr = '−1';
+          ui.chargeResult.className = 'charge-result negative';
+        } else {
+          displayStr = (totalNum >= 0 ? '+' : '') + totalNum + '/3';
+          ui.chargeResult.className = 'charge-result';
+        }
+        ui.chargeResult.textContent = displayStr;
+      }
+
+      // ヒント更新
+      updateHint();
+    }
+
+    function updateHint() {
+      const filled = state.slots.filter(s => s !== null).length;
+      if (filled === 0) {
+        ui.hintBar.textContent = 'クォークをタップしてスロットに配置しよう';
+      } else if (filled < 3) {
+        ui.hintBar.textContent = `あと${3 - filled}個のクォークを追加しよう`;
+      } else {
+        ui.hintBar.textContent = '「判定」ボタンで組み合わせをチェック！';
+      }
+    }
+
+    // ============================================
+    // モード切替
+    // ============================================
+    function setMode(mode) {
+      state.mode = mode;
+      state.decayPhase = 0;
+
+      ui.modeBuild.classList.toggle('active', mode === 'build');
+      ui.modeDecay.classList.toggle('active', mode === 'decay');
+
+      if (mode === 'build') {
+        ui.chargeDisplay.style.display = 'flex';
+        ui.decayInfo.classList.remove('show');
+        ui.conservationPanel.classList.remove('show');
+        ui.hintBar.style.display = 'flex';
+        ui.partsSection.style.display = 'block';
+        document.getElementById('judgeBtn').textContent = '✓ 判定';
+        document.getElementById('judgeBtn').style.display = 'flex';
+        resetPuzzle();
+      } else {
+        ui.chargeDisplay.style.display = 'none';
+        ui.decayInfo.classList.add('show');
+        ui.hintBar.textContent = '画面をタップしてβ崩壊を開始';
+        ui.partsSection.style.display = 'none';
+        document.getElementById('judgeBtn').textContent = '⚡ 崩壊開始';
+        document.getElementById('judgeBtn').onclick = startDecay;
+      }
+    }
+
+    // ============================================
+    // β崩壊
+    // ============================================
+    function startDecay() {
+      if (state.decayPhase !== 0) return;
+
+      state.decayPhase = 1;
+      state.decayProgress = 0;
+      ui.hintBar.textContent = '崩壊中...';
+      document.getElementById('judgeBtn').style.display = 'none';
+
+      // 崩壊アニメーション
+      const duration = 1500;
+      const startTime = performance.now();
+
+      function animateDecay(now) {
+        const elapsed = now - startTime;
+        state.decayProgress = Math.min(1, elapsed / duration);
+
+        if (state.decayProgress < 1) {
+          requestAnimationFrame(animateDecay);
+        } else {
+          // 崩壊完了
+          state.decayPhase = 2;
+          ui.hintBar.textContent = '崩壊完了！保存則を確認しよう';
+          ui.conservationPanel.classList.add('show');
+          updateConservation();
+        }
+      }
+
+      requestAnimationFrame(animateDecay);
+    }
+
+    function updateConservation() {
+      // 電荷保存：0 → (+1) + (-1) + 0 = 0 ✓
+      ui.chargeConserve.innerHTML = '崩壊前: <b>0</b> → 崩壊後: +1 − 1 + 0 = <b>0</b> ✓';
+      ui.chargeConserve.className = 'conservation-value match';
+
+      // レプトン数：0 → 0 + (+1) + (-1) = 0 ✓
+      ui.leptonConserve.innerHTML = '崩壊前: <b>0</b> → 崩壊後: 0 + 1 + (−1) = <b>0</b> ✓';
+      ui.leptonConserve.className = 'conservation-value match';
+    }
+
+    // ============================================
+    // リセット
+    // ============================================
+    function resetPuzzle() {
+      state.slots = [null, null, null];
+      state.selectedSlot = -1;
+      state.decayPhase = 0;
+      state.decayProgress = 0;
+      updateChargeDisplay();
+      ui.conservationPanel.classList.remove('show');
+
+      if (state.mode === 'decay') {
+        ui.hintBar.textContent = '画面をタップしてβ崩壊を開始';
+        document.getElementById('judgeBtn').style.display = 'flex';
+        document.getElementById('judgeBtn').onclick = startDecay;
+      }
+    }
+
+    // ============================================
+    // アニメーションループ
+    // ============================================
+    function animate() {
+      draw();
+      requestAnimationFrame(animate);
+    }
+
+    // ============================================
+    // 起動
+    // ============================================
+    window.addEventListener('DOMContentLoaded', init);
+  </script>
+</body>
+</html>
